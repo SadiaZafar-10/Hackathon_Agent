@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROCm Ready</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>ROCm <span class="tag">Ready</span></h1>
+    </header>
+    <p class="subtitle">Point it at a CUDA codebase. Get a real porting report: what auto-converts to HIP, what needs manual work, and why &mdash; grounded in AMD's own hipify tooling, not a generic chatbot guess.</p>
+
+    {% if gpu_info.rocm_available %}
+      <div class="gpu-badge on"><span class="dot"></span> AMD GPU detected: {{ gpu_info.gpu_name or 'ROCm device' }}</div>
+    {% else %}
+      <div class="gpu-badge off"><span class="dot"></span> No ROCm GPU detected &mdash; running in CPU dev mode</div>
+    {% endif %}
+
+    {% if error %}
+      <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" action="/analyze">
+        <label for="repo_url">Public GitHub repository URL</label>
+        <input type="text" id="repo_url" name="repo_url" placeholder="https://github.com/owner/repo">
+
+        <div class="divider">&mdash; or &mdash;</div>
+
+        <label for="sample_repo">Use a bundled sample repo</label>
+        <select id="sample_repo" name="sample_repo">
+          <option value="">(none)</option>
+          {% for s in sample_repos %}
+            <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="submit">Analyze</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <strong>How it works</strong>
+      <ol>
+        <li>Static scan finds CUDA-specific code (kernels, runtime API calls, cuBLAS/cuDNN, build scripts).</li>
+        <li>AMD's own <code>hipify-perl</code> mechanically converts what it can &mdash; real tool, real diffs.</li>
+        <li>A local LLM narrates the results into a plain-language porting report.</li>
+      </ol>
+    </div>
+  </div>
+</body>
+</html>

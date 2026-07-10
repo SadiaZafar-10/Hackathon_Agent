@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROCm Ready &mdash; report for {{ repo_label }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>ROCm <span class="tag">Ready</span></h1>
+    </header>
+    <p class="subtitle">Porting report for <code>{{ repo_label }}</code></p>
+
+    {% if gpu_info.rocm_available %}
+      <div class="gpu-badge on"><span class="dot"></span> Analyzed on AMD GPU: {{ gpu_info.gpu_name or 'ROCm device' }}</div>
+    {% else %}
+      <div class="gpu-badge off"><span class="dot"></span> No ROCm GPU detected on this host &mdash; CPU dev mode</div>
+    {% endif %}
+
+    <div class="card">
+      <div class="stat-grid">
+        <div class="stat"><div class="num">{{ scan_summary.total }}</div><div class="label">Findings</div></div>
+        <div class="stat"><div class="num">{{ scan_summary.files_affected }}</div><div class="label">Files affected</div></div>
+        <div class="stat"><div class="num">{{ scan_summary.auto_fixable }}</div><div class="label">Auto-fixable</div></div>
+        <div class="stat"><div class="num">{{ scan_summary.install_only }}</div><div class="label">Install-only (no code change)</div></div>
+        <div class="stat"><div class="num">{{ scan_summary.needs_manual_review }}</div><div class="label">Needs manual review</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Porting report</strong>
+      <div class="report-text">{{ report_text }}</div>
+    </div>
+
+    {% if hipify_results %}
+    <div class="card">
+      <strong>hipify-perl conversions</strong>
+      {% for r in hipify_results %}
+        <h4>{{ r.file }} {% if r.changed %}<span class="badge auto">CONVERTED</span>{% else %}<span class="badge manual">NO CHANGE</span>{% endif %}</h4>
+        {% if r.conversions %}
+        <table>
+          <tr><th>CUDA symbol</th><th>HIP symbol</th><th>Count</th></tr>
+          {% for name, info in r.conversions.items() %}
+          <tr><td><code>{{ name }}</code></td><td><code>{{ info.to }}</code></td><td>{{ info.count }}</td></tr>
+          {% endfor %}
+        </table>
+        {% endif %}
+        {% if r.warnings %}
+          <p style="color: var(--muted); font-size: 13px;">{{ r.warnings|length }} warning(s): {{ r.warnings[0] }}</p>
+        {% endif %}
+        {% if r.diff %}
+        <pre class="diff">{% for line in r.diff.splitlines() %}{% if line.startswith('+') and not line.startswith('+++') %}<span class="add">{{ line }}</span>
+{% elif line.startswith('-') and not line.startswith('---') %}<span class="del">{{ line }}</span>
+{% else %}{{ line }}
+{% endif %}{% endfor %}</pre>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <strong>All findings</strong>
+      <table>
+        <tr><th>File</th><th>Line</th><th>Category</th><th>Fixable</th><th>Note</th></tr>
+        {% for f in findings %}
+        <tr>
+          <td>{{ f.file }}</td>
+          <td>{{ f.line }}</td>
+          <td>{{ f.category }}</td>
+          <td>
+            {% if f.fix_type == 'auto' %}<span class="badge auto">AUTO</span>
+            {% elif f.fix_type == 'install_only' %}<span class="badge install">INSTALL ONLY</span>
+            {% else %}<span class="badge manual">MANUAL</span>{% endif %}
+          </td>
+          <td style="color: var(--muted); font-size: 12px;">{{ f.porting_note }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <a class="back" href="/">&larr; Analyze another repo</a>
+  </div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# AMD GPU deployment build - this is the one that actually runs on AMD
+# hardware for the real demo. Base image is Ollama's own ROCm-enabled
+# build, which auto-detects and uses the AMD GPU at runtime when the
+# container is launched with the ROCm device passthrough flags (see
+# README.md for the required `docker run --device=/dev/kfd
+# --device=/dev/dri --group-add video --group-add render ...` flags -
+# these can't be baked into the image, they're host-side run flags).
+#
+# NOT YET VALIDATED ON REAL AMD HARDWARE - built and reasoned through
+# without access to a ROCm-capable machine. Verify the `ollama/ollama:rocm`
+# tag is still current on Docker Hub before building, and confirm
+# `/api/system-info` reports rocm_available: true after deployment.
+FROM ollama/ollama:rocm
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3 python3-venv git perl curl && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV LOCAL_MODEL_NAME=qwen2.5-coder:3b
+RUN (ollama serve > /tmp/ollama-build.log 2>&1 &) && \
+    sleep 5 && \
+    ollama pull ${LOCAL_MODEL_NAME} && \
+    (pkill ollama || true) && \
+    sleep 1
+
+WORKDIR /app
+
+RUN python3 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app/ ./
+COPY vendor/ /vendor/
+COPY sample_repos/ /sample_repos/
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+ENV HIPIFY_PERL_PATH=/vendor/hipify/hipify-perl
+ENV PORT=8080
+EXPOSE 8080
+
+ENTRYPOINT ["/app/entrypoint.sh"]
